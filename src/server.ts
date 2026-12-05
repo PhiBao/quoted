@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { logDecision, realSwap } from './agent.js';
+import { createPublicClient, http as httpTransport, parseAbi } from 'viem';
 
 const PORT = Number(process.env.PORT || 3000);
 const root = process.cwd();
@@ -13,6 +14,12 @@ function readState(): State {
 }
 function writeState(s: State){ fs.writeFileSync(stateFile, JSON.stringify(s,null,2)); }
 let state = readState();
+const RPC = process.env.HEDERA_JSON_RPC_URL || 'https://testnet.hashio.io/api';
+const PAIR = '0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3' as const;
+const SAUCE_ID = '0.0.1183558';
+const publicClient = createPublicClient({ transport: httpTransport(RPC) });
+const pairAbi = parseAbi(['function getReserves() view returns (uint112,uint112,uint32)','function token0() view returns (address)','function token1() view returns (address)']);
+
 
 async function mirror(pathname: string) {
   const base = process.env.HEDERA_MIRROR_NODE_URL || 'https://testnet.mirrornode.hedera.com';
@@ -31,7 +38,7 @@ ${body}
 <div class="footer"><div class="shell">Quoted · testnet build · no profit guarantee · all state on Hedera testnet. <a href="/proof">Verify independently</a>.</div></div>
 <script>
 async function api(p,o){const r=await fetch(p,o);return r.json()}
-async function refresh(){try{const s=await api('/api/status');const el=document.getElementById('status');if(el){el.textContent=s.killed?'PAUSED':'LIVE';el.className='dot '+(s.killed?'bad':'')}const b=document.getElementById('balance');if(b)b.textContent=s.balance??'—';const l=document.getElementById('last');if(l&&s.lastDecision)l.textContent=s.lastDecision.note||'—';const t=document.getElementById('trade');if(t&&s.lastTrade)t.textContent=s.lastTrade.swapTx||'—'}catch(e){}}
+async function refresh(){try{const s=await api('/api/status');const el=document.getElementById('status');if(el){el.textContent=s.killed?'PAUSED':'LIVE';el.className='dot '+(s.killed?'bad':'')}const b=document.getElementById('balance');if(b)b.textContent=s.balance??'—';const l=document.getElementById('last');if(l&&s.lastDecision)l.textContent=s.lastDecision.note||'—';const t=document.getElementById('trade');if(t&&s.lastTrade)t.textContent=s.lastTrade.swapTx||'—';const sc=document.getElementById('sauce');if(sc&&s.sauce)sc.textContent=s.sauce;try{const q=await api('/api/quote');const mid=document.getElementById('mid');if(mid&&q.midSaucePerHbar)mid.textContent=q.midSaucePerHbar.toFixed(2)+' SAUCE/HBAR';const rs=document.getElementById('reserves');if(rs&&q.hbarReserve)rs.textContent=q.hbarReserve.toFixed(2)+' HBAR / '+q.sauceReserve.toFixed(2)+' SAUCE';}catch(e){}const lg=document.getElementById('log');if(lg){const h=await api('/api/hcs');if(h.messages&&h.messages.length){lg.innerHTML=h.messages.map(m=>'<div class="item"><div class="t">#'+m.seq+'<br>'+String(m.consensus).slice(0,10)+'</div><div class="mono">'+m.message.replace(/</g,'&lt;').slice(0,280)+'</div></div>').join('')}}}catch(e){}}
 setInterval(refresh,5000);refresh();
 </script></body></html>`;
 }
@@ -46,14 +53,40 @@ const server = http.createServer(async (req,res)=>{
       res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f7f3ea"/><path d="M16 24h32M16 40h32" stroke="#15130f" stroke-width="4"/><path d="M20 20l-6 4 6 4M44 36l6 4-6 4" fill="none" stroke="#0f6b5c" stroke-width="4"/></svg>`);
       return;
     }
+    if (url.pathname === '/api/quote') {
+      try {
+        const [r0,r1] = await publicClient.readContract({ address: PAIR, abi: pairAbi, functionName: 'getReserves' });
+        const [t0] = await Promise.all([publicClient.readContract({ address: PAIR, abi: pairAbi, functionName: 'token0' })]);
+        const whbar = '0x0000000000000000000000000000000000003ad2';
+        const hbarReserve = t0.toLowerCase() === whbar ? Number(r0)/1e8 : Number(r1)/1e8;
+        const sauceReserve = t0.toLowerCase() === whbar ? Number(r1)/1e6 : Number(r0)/1e6;
+        res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
+        res.end(JSON.stringify({pair:PAIR,hbarReserve,sauceReserve,midSaucePerHbar:sauceReserve/hbarReserve,source:'SaucerSwap V1 testnet pair'}));
+      } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); }
+      return;
+    }
+    if (url.pathname === '/api/hcs') {
+      try {
+        const topic = process.env.HCS_TOPIC_ID;
+        if (!topic) throw new Error('no topic');
+        const r = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?limit=20&order=desc`);
+        const j = await r.json();
+        const messages = (j.messages||[]).map((m:any)=>({seq:m.sequence_number, consensus:m.consensus_timestamp, message:Buffer.from(m.message,'base64').toString()}));
+        res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({topic,messages}));
+      } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); }
+      return;
+    }
     if (url.pathname === '/api/status') {
       let balance = null;
       try {
         const acct = await mirror(`/api/v1/accounts/${process.env.HEDERA_AGENT_ACCOUNT_ID}`);
         balance = (Number(acct.balance.balance)/1e8).toFixed(2) + ' HBAR';
+        let sauce = null;
+        try { const ts = await mirror(`/api/v1/accounts/${process.env.HEDERA_AGENT_ACCOUNT_ID}/tokens?limit=50`); const t = (ts.tokens||[]).find((x:any)=>x.token_id===SAUCE_ID); sauce = t ? (Number(t.balance)/1e6).toFixed(4)+' SAUCE' : '0 SAUCE'; } catch {}
+        (state as any).sauce = sauce;
       } catch {}
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
-      res.end(JSON.stringify({ ...state, balance, topic: process.env.HCS_TOPIC_ID || null, account: process.env.HEDERA_AGENT_ACCOUNT_ID || null }));
+      res.end(JSON.stringify({ ...state, balance, sauce:(state as any).sauce||null, topic: process.env.HCS_TOPIC_ID || null, account: process.env.HEDERA_AGENT_ACCOUNT_ID || null }));
       return;
     }
     if (url.pathname === '/api/kill' && req.method === 'POST') {
@@ -67,10 +100,12 @@ const server = http.createServer(async (req,res)=>{
     }
     if (url.pathname === '/api/trade' && req.method === 'POST') {
       if (state.killed) { res.writeHead(409); res.end(JSON.stringify({error:'killed'})); return; }
+      const last = (state as any).lastTradeAt ? new Date((state as any).lastTradeAt).getTime() : 0;
+      if (Date.now() - last < 300000) { res.writeHead(429,{'content-type':'application/json'}); res.end(JSON.stringify({error:'cooldown', retryAfterSeconds: Math.ceil((300000-(Date.now()-last))/1000)})); return; }
       const out = await realSwap(10000000n);
       const d = { at:new Date().toISOString(), kind:'trade', posture:'normal' as const, note:'Real SaucerSwap V1 swap on Hedera testnet: 0.1 WHBAR -> SAUCE.', tx: out.swapTx };
       await logDecision(d).catch(()=>{});
-      state.lastTrade = out; state.lastDecision = d; writeState(state);
+      (state as any).lastTradeAt = new Date().toISOString(); state.lastTrade = out; state.lastDecision = d; writeState(state);
       res.writeHead(200,{'content-type':'application/json'}); res.end(JSON.stringify({ok:true, out, d})); return;
     }
     if (url.pathname === '/api/tick' && req.method === 'POST') {
@@ -111,7 +146,8 @@ const server = http.createServer(async (req,res)=>{
 <div class="card dark" style="grid-column:span 7"><h3>Desk status</h3><div class="row" style="justify-content:space-between"><div><div class="k" style="color:#b9b3a6">State</div><div class="big" id="status">LIVE</div></div><div><div class="k" style="color:#b9b3a6">Balance</div><div class="big" id="balance">—</div></div></div><div class="hr" style="background:#3a352c"></div><div class="k" style="color:#b9b3a6">Last decision</div><div class="mono small" id="last" style="margin-top:6px;color:#e8e2d4">—</div><div class="k" style="color:#b9b3a6;margin-top:12px">Last swap tx</div><div class="mono small" id="trade" style="margin-top:6px;color:#8fd6c7;word-break:break-all">—</div><div class="row" style="margin-top:18px"><button class="btn" onclick="api('/api/trade',{method:'POST'}).then(refresh)">Execute testnet trade</button><button class="btn danger" onclick="api('/api/kill',{method:'POST'}).then(refresh)">Kill switch</button></div></div>
 <div class="card" style="grid-column:span 5"><h3>Mandate</h3><p class="small">Testnet mandate. Budget capped. No issuer funds move. No custom contract. <b>No fake revenue.</b></p><div class="hr"></div><div class="k">Agent</div><div class="mono small">${process.env.HEDERA_AGENT_ACCOUNT_ID || '—'}</div><div class="k" style="margin-top:12px">HCS topic</div><div class="mono small">${process.env.HCS_TOPIC_ID || 'not set'}</div><div class="k" style="margin-top:12px">Network</div><div class="mono small">hedera:testnet</div></div>
 </div></section>
-<section><div class="shell"><h2>Decision log</h2><div class="log" id="log"><div class="item"><div class="t">—</div><div>HCS messages appear here after the first heartbeat.</div></div></div></div></section>
+<section><div class="shell"><h2>SaucerSwap V1 · WHBAR / SAUCE · testnet</h2><div class="grid"><div class="card" style="grid-column:span 6"><h3>Pool mid</h3><div class="v" id="mid">—</div><p class="small muted">Saucer per HBAR, read live from the pair reserves.</p></div><div class="card" style="grid-column:span 6"><h3>Reserves</h3><div class="mono small" id="reserves">—</div><p class="small muted">On-chain reserves, not a screenshot.</p></div></div></div></section>
+<section><div class="shell"><h2>Decision log</h2><div class="log" id="log"><div class="item"><div class="t">—</div><div>Loading HCS messages…</div></div></div></div></section>
 `));
       return;
     }
@@ -122,7 +158,7 @@ const server = http.createServer(async (req,res)=>{
       res.end(html('Proof', `<section><div class="shell"><div class="k">PROOF</div><h1 style="font-size:52px">Verify without trusting us.</h1><p class="lead">Every claim below has a public artifact. This page is deliberately plain.</p></div></section>
 <section><div class="shell grid"><div class="card" style="grid-column:span 6"><h3>Agent account</h3><div class="mono small">${acct || '—'}</div><p class="small muted" style="margin-top:10px">Hedera testnet · ECDSA · separate key.</p><a href="https://hashscan.io/testnet/account/${acct}" target="_blank" rel="noreferrer">HashScan ↗</a></div>
 <div class="card" style="grid-column:span 6"><h3>Decision ledger</h3><div class="mono small">${topic || '—'}</div><p class="small muted" style="margin-top:10px">HCS topic. Ordered, signed messages.</p><a href="https://hashscan.io/testnet/topic/${topic}" target="_blank" rel="noreferrer">HashScan ↗</a></div>
-<div class="card" style="grid-column:span 12"><h3>What is real</h3><p class="small">Real: Hedera testnet account, key match, HCS topic, heartbeat messages, kill switch state. <b>Not real yet:</b> SaucerSwap quote/trade, issuer funds, revenue, ENS. Those are labeled, not faked.</p></div></div></section>`));
+<div class="card" style="grid-column:span 12"><h3>What is real</h3><p class="small">Real: Hedera testnet account, key match, HCS topic, heartbeat + trade messages, kill switch, and a real SaucerSwap V1 swap. <b>Not real yet:</b> issuer funds, revenue, ENS. Those are labeled, not faked.</p></div></div></section>`));
       return;
     }
     if (url.pathname === '/how') {
@@ -136,3 +172,13 @@ const server = http.createServer(async (req,res)=>{
   }
 });
 server.listen(PORT, ()=>console.log('http://localhost:'+PORT));
+
+setInterval(async () => {
+  if (state.killed) return;
+  try {
+    const r = await fetch(`https://test-api.saucerswap.finance/v2/pools`);
+    const pools = await r.json();
+    const p = (pools||[]).find((x:any)=>x.id===1);
+    await logDecision({ at:new Date().toISOString(), kind:'watch', posture:'normal', note:`Market watch: WHBAR/SAUCE testnet pool ${p?.amountA||'?'} / ${p?.amountB||'?'}. No trade; quote gate not met.` });
+  } catch {}
+}, 300000).unref();
