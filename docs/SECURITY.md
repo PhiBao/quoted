@@ -9,8 +9,8 @@
 - The issuer kill switch halts **new** actions. It does **not** revoke token allowances.
 
 ## Public endpoints
-- `/api/trade` and `/api/lp` are public on this testnet demo. They spend the agent's test balance.
-- `/api/trade` has a 5-minute cooldown. `/api/lp` does not yet.
+- `/api/tick` and `/api/auto` are public on this testnet demo. A tick can spend the agent's test balance.
+- Actions have a 2-minute cooldown; `GetMarketState` and ENS reads do not spend.
 - `/api/kill` is public and only reduces risk.
 
 ## Secrets
