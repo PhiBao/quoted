@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" role="img" aria-labelledby="loop-title loop-desc">
+  <title id="loop-title">Quoted agent decision loop</title>
+  <desc id="loop-desc">Every five minutes the agent reads ENS policy and pool reserves, quotes a bid and ask, checks inventory, acts on SaucerSwap, and writes the decision to HCS.</desc>
+  <defs>
+    <marker id="l-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c574d"/></marker>
+    <marker id="l-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f6b5c"/></marker>
+  </defs>
+  <rect width="960" height="430" fill="#f7f3ea"/>
+  <text x="40" y="32" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" letter-spacing="2" fill="#5c574d">DECISION LOOP · EVERY 5 MIN</text>
+  <text x="40" y="72" font-family="Georgia, 'Times New Roman', serif" font-size="32" fill="#15130f">The agent earns the word “agent” here.</text>
+  <text x="40" y="96" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#5c574d">Policy is read from ENS. The quote is computed. Inventory decides. SaucerSwap executes. HCS proves.</text>
+
+  <!-- arrows first -->
+  <line x1="196" y1="205" x2="236" y2="205" stroke="#5c574d" stroke-width="1.35" marker-end="url(#l-muted)"/>
+  <line x1="386" y1="205" x2="426" y2="205" stroke="#5c574d" stroke-width="1.35" marker-end="url(#l-muted)"/>
+  <line x1="576" y1="205" x2="616" y2="205" stroke="#0f6b5c" stroke-width="1.4" marker-end="url(#l-accent)"/>
+  <line x1="766" y1="205" x2="806" y2="205" stroke="#5c574d" stroke-width="1.35" marker-end="url(#l-muted)"/>
+  <path d="M866 260 V340 H126 V260" fill="none" stroke="#5c574d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#l-muted)"/>
+
+  <!-- label masks -->
+  <rect x="202" y="190" width="34" height="15" fill="#f7f3ea"/>
+  <text x="204" y="201" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#5c574d">READ</text>
+  <rect x="392" y="190" width="34" height="15" fill="#f7f3ea"/>
+  <text x="394" y="201" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#5c574d">QUOTE</text>
+  <rect x="582" y="190" width="42" height="15" fill="#f7f3ea"/>
+  <text x="584" y="201" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#0a4d42">DECIDE</text>
+  <rect x="772" y="190" width="28" height="15" fill="#f7f3ea"/>
+  <text x="774" y="201" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#5c574d">ACT</text>
+  <rect x="620" y="318" width="86" height="16" fill="#f7f3ea"/>
+  <text x="622" y="329" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#5c574d">NEXT TICK</text>
+
+  <!-- nodes -->
+  <rect x="40" y="150" width="156" height="110" rx="6" fill="#fbf9f3" stroke="#d8d2c4"/>
+  <text x="54" y="172" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.3" fill="#5c574d">01 · READ</text>
+  <text x="54" y="198" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#15130f">ENS + pool</text>
+  <text x="54" y="216" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">desk-policy</text>
+  <text x="54" y="231" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">reserves · mid</text>
+
+  <rect x="236" y="150" width="150" height="110" rx="6" fill="#fbf9f3" stroke="#d8d2c4"/>
+  <text x="250" y="172" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.3" fill="#5c574d">02 · QUOTE</text>
+  <text x="250" y="198" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#15130f">Bid / ask</text>
+  <text x="250" y="216" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">spread 150–450 bps</text>
+  <text x="250" y="231" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">sizes from inventory</text>
+
+  <rect x="426" y="150" width="150" height="110" rx="6" fill="rgba(15,107,92,0.08)" stroke="#0f6b5c" stroke-width="1.4"/>
+  <text x="440" y="172" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.3" fill="#0a4d42">03 · DECIDE</text>
+  <text x="440" y="198" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#15130f">Inventory</text>
+  <text x="440" y="216" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#0a4d42">skew vs 20 HBAR</text>
+  <text x="440" y="231" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#0a4d42">hold · add · buy · sell</text>
+
+  <rect x="616" y="150" width="150" height="110" rx="6" fill="#fbf9f3" stroke="#d8d2c4"/>
+  <text x="630" y="172" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.3" fill="#5c574d">04 · ACT</text>
+  <text x="630" y="198" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#15130f">SaucerSwap</text>
+  <text x="630" y="216" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">V1 swap / liquidity</text>
+  <text x="630" y="231" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">receipt before next</text>
+
+  <rect x="806" y="150" width="114" height="110" rx="6" fill="#fbf9f3" stroke="#d8d2c4"/>
+  <text x="820" y="172" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.3" fill="#5c574d">05 · PROVE</text>
+  <text x="820" y="198" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#15130f">HCS</text>
+  <text x="820" y="216" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">kind · note</text>
+  <text x="820" y="231" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">tx · timestamp</text>
+
+  <text x="40" y="390" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="14" fill="#5c574d">A hold is a decision too. It is logged only every 30 minutes to keep the ledger readable.</text>
+</svg>

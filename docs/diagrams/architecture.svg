@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Quoted testnet architecture</title>
+  <desc id="arch-desc">The issuer browser talks to the Quoted server, which holds the agent key and reads an ENSv2 policy while signing Hedera testnet transactions and HCS messages.</desc>
+  <defs>
+    <marker id="a-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c574d"/></marker>
+    <marker id="a-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f6b5c"/></marker>
+    <marker id="a-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#9a5b00"/></marker>
+  </defs>
+  <rect width="960" height="560" fill="#f7f3ea"/>
+  <text x="40" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" letter-spacing="2" fill="#5c574d">ARCHITECTURE · QUOTED</text>
+  <text x="40" y="76" font-family="Georgia, 'Times New Roman', serif" font-size="34" fill="#15130f">A testnet desk with one real trust boundary.</text>
+  <text x="40" y="100" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#5c574d">Browser has no keys. The server holds the agent key. ENS is read at runtime; Hedera settles and records.</text>
+
+  <!-- trust boundary -->
+  <rect x="300" y="140" width="290" height="200" fill="none" stroke="#b9b4a5" stroke-width="1" stroke-dasharray="5 4" rx="8"/>
+  <text x="312" y="158" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.4" fill="#6f6a5e">TRUST BOUNDARY · SERVER KEY</text>
+
+  <!-- arrows first -->
+  <line x1="240" y1="235" x2="318" y2="235" stroke="#5c574d" stroke-width="1.35" marker-end="url(#a-muted)"/>
+  <path d="M570 215 H620 V150 H658" fill="none" stroke="#0f6b5c" stroke-width="1.4" marker-end="url(#a-accent)"/>
+  <path d="M570 255 H620 V360 H658" fill="none" stroke="#9a5b00" stroke-width="1.35" marker-end="url(#a-link)"/>
+  <path d="M785 220 V300" fill="none" stroke="#5c574d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#a-muted)"/>
+
+  <!-- label masks -->
+  <rect x="256" y="220" width="48" height="16" fill="#f7f3ea"/>
+  <text x="260" y="231" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1" fill="#5c574d">HTTPS</text>
+  <rect x="628" y="168" width="74" height="16" fill="#f7f3ea"/>
+  <text x="630" y="179" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1" fill="#0a4d42">SIGNED TXS</text>
+  <rect x="628" y="292" width="82" height="16" fill="#f7f3ea"/>
+  <text x="630" y="303" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1" fill="#9a5b00">POLICY READ</text>
+  <rect x="792" y="252" width="64" height="16" fill="#f7f3ea"/>
+  <text x="794" y="263" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1" fill="#5c574d">HCS MSG</text>
+
+  <!-- issuer -->
+  <rect x="40" y="180" width="200" height="110" rx="6" fill="#fbf9f3" stroke="#d8d2c4"/>
+  <text x="56" y="204" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.4" fill="#5c574d">ISSUER</text>
+  <text x="56" y="232" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#15130f">Browser</text>
+  <text x="56" y="252" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">view quote · run tick</text>
+  <text x="56" y="268" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">kill switch · no keys</text>
+
+  <!-- quoted -->
+  <rect x="320" y="185" width="250" height="110" rx="6" fill="rgba(15,107,92,0.08)" stroke="#0f6b5c" stroke-width="1.4"/>
+  <text x="336" y="209" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.4" fill="#0a4d42">AGENT DESK · FLY</text>
+  <text x="336" y="237" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#15130f">Quoted server</text>
+  <text x="336" y="257" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#0a4d42">quote · inventory · decide</text>
+  <text x="336" y="273" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#0a4d42">holds agent key · signs</text>
+
+  <!-- hedera -->
+  <rect x="660" y="80" width="250" height="140" rx="6" fill="#fbf9f3" stroke="#d8d2c4"/>
+  <text x="676" y="104" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.4" fill="#5c574d">HEDERA TESTNET</text>
+  <text x="676" y="132" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#15130f">Agent account</text>
+  <text x="676" y="152" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">0.0.11729038 · ECDSA</text>
+  <text x="676" y="168" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">SaucerSwap V1 · HTS</text>
+  <text x="676" y="184" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">HCS topic 0.0.11745298</text>
+  <text x="676" y="200" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">real swap + liquidity</text>
+
+  <!-- ens -->
+  <rect x="660" y="300" width="250" height="120" rx="6" fill="#fbf9f3" stroke="#d8d2c4"/>
+  <text x="676" y="324" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.4" fill="#5c574d">ENSV2 · SEPOLIA</text>
+  <text x="676" y="352" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#15130f">quoted-desk.eth</text>
+  <text x="676" y="372" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">resolves via Universal Resolver</text>
+  <text x="676" y="388" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#9a5b00">desk-policy read each tick</text>
+  <text x="676" y="404" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="10" fill="#5c574d">owner + records on-chain</text>
+
+  <!-- legend -->
+  <line x1="40" y1="500" x2="72" y2="500" stroke="#0f6b5c" stroke-width="1.4" marker-end="url(#a-accent)"/>
+  <text x="80" y="504" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">focal / agent path</text>
+  <line x1="220" y1="500" x2="252" y2="500" stroke="#9a5b00" stroke-width="1.35" marker-end="url(#a-link)"/>
+  <text x="260" y="504" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">external identity</text>
+  <line x1="420" y1="500" x2="452" y2="500" stroke="#5c574d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#a-muted)"/>
+  <text x="460" y="504" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="9" fill="#5c574d">optional / async</text>
+  <text x="40" y="536" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="14" fill="#5c574d">The browser never sees the key; the agent can only spend its own test balance.</text>
+</svg>
