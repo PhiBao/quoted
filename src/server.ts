@@ -8,7 +8,7 @@ import { createPublicClient, http as httpTransport, parseAbi } from 'viem';
 const PORT = Number(process.env.PORT || 3000);
 const root = process.cwd();
 const stateFile = path.join(root, '.runtime.json');
-type State = { killed: boolean; startedAt: string; lastDecision?: any; lastTrade?: any };
+type State = { killed: boolean; startedAt: string; lastDecision?: any; lastTrade?: any; lastLp?: any; lastTradeAt?: string };
 function readState(): State {
   try { return JSON.parse(fs.readFileSync(stateFile,'utf8')); } catch { return { killed:false, startedAt:new Date().toISOString() }; }
 }
