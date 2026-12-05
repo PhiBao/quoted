@@ -18,7 +18,7 @@ A live **Hedera testnet** desk: an agent account that quotes from on-chain reser
 ## Proof links
 
 - **Agent account:** https://hashscan.io/testnet/account/0.0.11729038
-- **Decision ledger (HCS):** https://hashscan.io/testnet/topic/0.0.11743756
+- **Decision ledger (HCS):** https://hashscan.io/testnet/topic/0.0.11745298
 - **Real swap tx:** `0xc534d25f67c6f4267f4cdb44b186f61949672001c819ddc9da35fd501bd8f2a6`
 - **Real liquidity tx:** `0xe0276973098e3e5503087acd893eb7480c860fe64b9d7d91b68b4b2ae6bd0a75`
 - **SaucerSwap V1 pair (WHBAR/SAUCE testnet):** `0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3`
@@ -60,7 +60,7 @@ Required env names (values never committed): `HEDERA_AGENT_ACCOUNT_ID`, `HEDERA_
 | Claim | Status | Evidence |
 |---|---|---|
 | Hedera testnet account + key | Real | `0.0.11729038`, ECDSA, HashScan |
-| HCS decision ledger | Real | topic `0.0.11743756` |
+| HCS decision ledger | Real | topic `0.0.11745298` |
 | SaucerSwap V1 swap | Real | live tx in HCS/log |
 | SaucerSwap V1 liquidity | Real | live tx in HCS/log |
 | Live bid/ask + spread | Real read/computed | `/api/status`, `/api/quote` |
