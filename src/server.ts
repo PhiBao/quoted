@@ -21,11 +21,20 @@ const PAIR = '0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3' as const;
 const ENS_RPC = process.env.ENS_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com';
 const ENS_REGISTRY = (process.env.ENS_REGISTRY || '0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4') as `0x${string}`;
 const ENS_LABEL = (process.env.ENS_NAME || 'quoted-desk.eth').replace(/\.eth$/, '');
+const ENS_RESOLVER = (process.env.ENS_RESOLVER || '0xF213D4f5811493576D759E2409FEbF4eF6F7d046') as `0x${string}`;
 const sepoliaClient = createPublicClient({ chain: sepolia, transport: httpTransport(ENS_RPC) });
 const ensAbi = parseAbi(['function getOwner(uint256) view returns (address)','function getResolver(string) view returns (address)']);
 const resolverAbi = parseAbi(['function text(bytes32,string) view returns (string)']);
 const pairAbi = parseAbi(['function getReserves() view returns (uint112,uint112,uint32)','function token0() view returns (address)']);
 const publicClient = createPublicClient({ transport: httpTransport(RPC) });
+
+async function readPolicy() {
+  try {
+    const raw = await sepoliaClient.readContract({ address: ENS_RESOLVER, abi: resolverAbi, functionName: 'text', args: [namehash(process.env.ENS_NAME||'quoted-desk.eth'), 'desk-policy'] });
+    const p = JSON.parse(String(raw));
+    return { maxLpHbar: Number(p.maxLpHbar) || 5, budgetHbar: Number(p.budgetHbar) || 20, baseSpreadBps: Number(p.baseSpreadBps) || 150 };
+  } catch { return { maxLpHbar: 5, budgetHbar: 20, baseSpreadBps: 150 }; }
+}
 
 let priceHistory: number[] = [];
 let busy = false;
@@ -60,13 +69,14 @@ async function runTick() {
   busy = true;
   try {
     const m = await getMarketState();
-    const budget = Number(process.env.DESK_BUDGET_HBAR || 20);
+    const policy = await readPolicy();
+    const budget = policy.budgetHbar;
     m.inv.skew = (m.inv.sauceValueHbar + m.inv.lpValueHbar / 2 - budget / 2) / budget;
     if (!state.startHbar) { state.startHbar = Number(m.inv.totalHbar.toFixed(2)); writeState(state); }
     const vol = volBps(m.mid);
     const q = makeQuote(m.mid, vol, m.hbar, m.sauce);
     const cooldownActive = !!state.lastActionAt && Date.now() - new Date(state.lastActionAt).getTime() < 120000;
-    const d = chooseAction(m.inv, vol, { maxLpHbar: 5, minHbar: 5, cooldownActive });
+    const d = chooseAction(m.inv, vol, { maxLpHbar: policy.maxLpHbar, minHbar: 5, cooldownActive });
     let out: any = { skipped: 'hold' };
     if (d.action !== 'hold') {
       out = await executeDecision(d, m);
@@ -108,7 +118,7 @@ async function refresh(){try{
   const skew=document.getElementById('skew'); if(skew&&s.inventory)skew.textContent=(s.inventory.skew*100).toFixed(1)+'%';
   const pnl=document.getElementById('pnl'); if(pnl&&s.pnlHbar!=null)pnl.textContent=(s.pnlHbar>=0?'+':'')+s.pnlHbar.toFixed(2)+' HBAR';
   const last=document.getElementById('last'); if(last&&s.lastDecision)last.textContent=s.lastDecision.note||'—';
-  const log=document.getElementById('log'); if(log){const h=await api('/api/hcs'); if(h.messages&&h.messages.length){log.innerHTML=h.messages.map(m=>{let d;try{d=JSON.parse(m.message)}catch{d={note:m.message}};return '<div class="item"><div class="t">#'+m.seq+'</div><div><b>'+esc(d.kind)+'</b> · '+esc(d.note)+(d.tx?'<br><span class="mono small muted">'+esc(d.tx)+'</span>':'')+'</div></div>'}).join('')}}
+  const log=document.getElementById('log'); if(log){const h=await api('/api/hcs'); if(h.messages&&h.messages.length){log.innerHTML=h.messages.map(m=>{let d;try{d=JSON.parse(m.message)}catch{d={note:m.message}};return d}).filter(d=>d.kind!=='watch').slice(0,20).map((d,i)=>'<div class="item"><div class="t">'+(i+1)+'</div><div><b>'+esc(d.kind)+'</b> · '+esc(d.note)+(d.tx?'<br><span class="mono small muted">'+esc(d.tx)+'</span>':'')+'</div></div>').join('')}}
 }catch(e){}}
 setInterval(refresh,5000);refresh();
 </script></body></html>`;
@@ -122,14 +132,14 @@ const server = http.createServer(async (req,res)=>{
     if (url.pathname === '/favicon.svg') { res.writeHead(200,{'content-type':'image/svg+xml'}); res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f7f3ea"/><path d="M16 24h32M16 40h32" stroke="#15130f" stroke-width="4"/><path d="M20 20l-6 4 6 4M44 36l6 4-6 4" fill="none" stroke="#0f6b5c" stroke-width="4"/></svg>`); return; }
     if (url.pathname === '/api/quote') { try { res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify(await marketSnapshot())); } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); } return; }
     if (url.pathname === '/api/hcs') { try { const topic=process.env.HCS_TOPIC_ID; if(!topic) throw new Error('no topic'); const r=await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?limit=25&order=desc`); const j=await r.json(); res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({topic,messages:(j.messages||[]).map((m:any)=>({seq:m.sequence_number,consensus:m.consensus_timestamp,message:Buffer.from(m.message,'base64').toString()}))})); } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); } return; }
-    if (url.pathname === '/api/ens') { try { const labelHash=keccak256(toBytes(ENS_LABEL)); const owner=await sepoliaClient.readContract({address:ENS_REGISTRY,abi:ensAbi,functionName:'getOwner',args:[BigInt(labelHash)]}); const resolver=await sepoliaClient.readContract({address:ENS_REGISTRY,abi:ensAbi,functionName:'getResolver',args:[ENS_LABEL]}); const node=namehash(process.env.ENS_NAME||'quoted-desk.eth'); const text=async(key:string)=>{try{return await sepoliaClient.readContract({address:resolver as `0x${string}`,abi:resolverAbi,functionName:'text',args:[node,key]})}catch{return null}}; const texts={'agent-context':await text('agent-context'),'agent-endpoint[https]':await text('agent-endpoint[https]'),url:await text('url'),description:await text('description')}; res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({name:process.env.ENS_NAME||'quoted-desk.eth',chain:'sepolia',registry:ENS_REGISTRY,owner,resolver,texts,app:'https://sepolia.app.ens.domains/'+(process.env.ENS_NAME||'quoted-desk.eth')})); } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); } return; }
+    if (url.pathname === '/api/ens') { try { const labelHash=keccak256(toBytes(ENS_LABEL)); const owner=await sepoliaClient.readContract({address:ENS_REGISTRY,abi:ensAbi,functionName:'getOwner',args:[BigInt(labelHash)]}); const resolver=await sepoliaClient.readContract({address:ENS_REGISTRY,abi:ensAbi,functionName:'getResolver',args:[ENS_LABEL]}); const node=namehash(process.env.ENS_NAME||'quoted-desk.eth'); const text=async(key:string)=>{try{return await sepoliaClient.readContract({address:resolver as `0x${string}`,abi:resolverAbi,functionName:'text',args:[node,key]})}catch{return null}}; const texts={'agent-context':await text('agent-context'),'agent-endpoint[https]':await text('agent-endpoint[https]'),url:await text('url'),description:await text('description'),'desk-policy':await text('desk-policy')}; res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({name:process.env.ENS_NAME||'quoted-desk.eth',chain:'sepolia',registry:ENS_REGISTRY,owner,resolver,texts,app:'https://sepolia.app.ens.domains/'+(process.env.ENS_NAME||'quoted-desk.eth')})); } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); } return; }
     if (url.pathname === '/api/status') {
       let balance=null, sauce=null, quote=null, inventory=null, pnlHbar=null;
       try {
         const acct=await mirror(`/api/v1/accounts/${process.env.HEDERA_AGENT_ACCOUNT_ID}`); balance=(Number(acct.balance.balance)/1e8).toFixed(2)+' HBAR';
         const ts=await mirror(`/api/v1/accounts/${process.env.HEDERA_AGENT_ACCOUNT_ID}/tokens?limit=50`); const t=(ts.tokens||[]).find((x:any)=>x.token_id==='0.0.1183558'); sauce=t?(Number(t.balance)/1e6).toFixed(4)+' SAUCE':'0 SAUCE';
       } catch {}
-      try { const m=await getMarketState(); const budget=Number(process.env.DESK_BUDGET_HBAR||20); const exposure=m.inv.sauceValueHbar+m.inv.lpValueHbar/2; m.inv.skew=(exposure-budget/2)/budget; const vol=volBps(m.mid); quote=makeQuote(m.mid,vol,m.hbar,m.sauce); inventory={hbar:+m.hbar.toFixed(2),sauce:+m.sauce.toFixed(2),lp:+m.lp.toFixed(0),skew:m.inv.skew,totalHbar:+m.inv.totalHbar.toFixed(2),budgetHbar:budget,sauceExposureHbar:+exposure.toFixed(2)}; if(!state.startHbar){state.startHbar=+m.inv.totalHbar.toFixed(2);writeState(state);} pnlHbar=+(m.inv.totalHbar-state.startHbar).toFixed(2); } catch {}
+      try { const policy=await readPolicy(); const m=await getMarketState(); const budget=policy.budgetHbar; const exposure=m.inv.sauceValueHbar+m.inv.lpValueHbar/2; m.inv.skew=(exposure-budget/2)/budget; const vol=volBps(m.mid); quote=makeQuote(m.mid,vol,m.hbar,m.sauce); inventory={hbar:+m.hbar.toFixed(2),sauce:+m.sauce.toFixed(2),lp:+m.lp.toFixed(0),skew:m.inv.skew,totalHbar:+m.inv.totalHbar.toFixed(2),budgetHbar:budget,sauceExposureHbar:+exposure.toFixed(2)}; if(!state.startHbar){state.startHbar=+m.inv.totalHbar.toFixed(2);writeState(state);} pnlHbar=+(m.inv.totalHbar-state.startHbar).toFixed(2); } catch {}
       if (!state.lastDecision) { try { const topic=process.env.HCS_TOPIC_ID; const r=await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?limit=1&order=desc`); const j=await r.json(); const raw=j.messages?.[0]; if(raw){state.lastDecision=JSON.parse(Buffer.from(raw.message,'base64').toString());writeState(state);} } catch {} }
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({...state,balance,sauce,quote,inventory,pnlHbar,topic:process.env.HCS_TOPIC_ID||null,account:process.env.HEDERA_AGENT_ACCOUNT_ID||null})); return;
     }
@@ -166,7 +176,7 @@ const server = http.createServer(async (req,res)=>{
 <section><div class="shell grid"><div class="card" style="grid-column:span 6"><h3>Agent account</h3><div class="mono small">${acct||'—'}</div><p class="small muted" style="margin-top:10px">Hedera testnet · ECDSA · separate key.</p><a href="https://hashscan.io/testnet/account/${acct}" target="_blank" rel="noreferrer">HashScan ↗</a></div>
 <div class="card" style="grid-column:span 6"><h3>Decision ledger</h3><div class="mono small">${topic||'—'}</div><p class="small muted" style="margin-top:10px">HCS topic. Ordered, signed messages.</p><a href="https://hashscan.io/testnet/topic/${topic}" target="_blank" rel="noreferrer">HashScan ↗</a></div>
 <div class="card" style="grid-column:span 6"><h3>ENSv2 identity</h3><div class="mono small">${process.env.ENS_NAME||'quoted-desk.eth'}</div><p class="small muted">Sepolia ENSv2 · resolves through Universal Resolver · ENSIP-26 records</p><div class="mono small" id="ensrec">agent-context: loading…</div><a href="https://sepolia.app.ens.domains/${process.env.ENS_NAME||'quoted-desk.eth'}" target="_blank" rel="noreferrer">Open in ENS ↗</a><script>fetch('/api/ens').then(r=>r.json()).then(e=>{const el=document.getElementById('ensrec');if(el&&e.texts)el.textContent='agent-context: '+(e.texts['agent-context']||'—')}).catch(()=>{})</script></div>
-<div class="card" style="grid-column:span 6"><h3>SaucerSwap pair</h3><div class="mono small">0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3</div><p class="small muted">WHBAR / SAUCE · Hedera testnet</p><a href="https://hashscan.io/testnet/contract/0.0.???" target="_blank" rel="noreferrer">HashScan ↗</a></div>
+<div class="card" style="grid-column:span 6"><h3>SaucerSwap pair</h3><div class="mono small">0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3</div><p class="small muted">WHBAR / SAUCE · Hedera testnet</p><span class="small muted">EVM pair: 0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3</span></div>
 <div class="card" style="grid-column:span 12"><h3>What is real</h3><p class="small">Real: Hedera testnet account, HCS ledger, live pool quote, real SaucerSwap V1 swap + liquidity, ENSv2 name + records, kill switch. <b>Not real yet:</b> issuer funds, external revenue, P&L business proof. Those are labeled, not faked.</p></div></div></section>`)); return; }
     if (url.pathname === '/how') { res.writeHead(200,{'content-type':'text/html; charset=utf-8'}); res.end(html('How it works', `<section><div class="shell"><h1 style="font-size:52px">How Quoted works.</h1><p class="lead">A market desk for a long-tail HTS pair. The agent reads live reserves, publishes an indicative quote, manages a SaucerSwap V1 liquidity position, rebalances inventory within limits, and writes every decision to Hedera.</p><h2>Now</h2><p>Testnet: live quote, real swap + liquidity, HCS decision log, ENSv2 identity, kill switch. No revenue claimed.</p><h2>Next</h2><p>Issuer mandate, external fee, full P&L. Only after each runs for real.</p></div></section>`)); return; }
     res.writeHead(404,{'content-type':'text/plain'}); res.end('not found');
