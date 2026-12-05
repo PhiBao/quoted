@@ -155,7 +155,7 @@ export async function executeDecision(d: Decision, state: MarketState) {
     return swapSauceToHbar(units);
   }
   if (d.action === 'buy-sauce') {
-    const tinybar = BigInt(Math.floor(Math.min(1, state.hbar * 0.05) * 1e8));
+    const tinybar = BigInt(Math.floor(Math.min(2, state.hbar * 0.05) * 1e8));
     return swapHbarToSauce(tinybar);
   }
   return { skipped: 'hold' };

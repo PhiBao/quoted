@@ -60,6 +60,8 @@ async function runTick() {
   busy = true;
   try {
     const m = await getMarketState();
+    const budget = Number(process.env.DESK_BUDGET_HBAR || 20);
+    m.inv.skew = (m.inv.sauceValueHbar + m.inv.lpValueHbar / 2 - budget / 2) / budget;
     if (!state.startHbar) { state.startHbar = Number(m.inv.totalHbar.toFixed(2)); writeState(state); }
     const vol = volBps(m.mid);
     const q = makeQuote(m.mid, vol, m.hbar, m.sauce);
@@ -127,7 +129,7 @@ const server = http.createServer(async (req,res)=>{
         const acct=await mirror(`/api/v1/accounts/${process.env.HEDERA_AGENT_ACCOUNT_ID}`); balance=(Number(acct.balance.balance)/1e8).toFixed(2)+' HBAR';
         const ts=await mirror(`/api/v1/accounts/${process.env.HEDERA_AGENT_ACCOUNT_ID}/tokens?limit=50`); const t=(ts.tokens||[]).find((x:any)=>x.token_id==='0.0.1183558'); sauce=t?(Number(t.balance)/1e6).toFixed(4)+' SAUCE':'0 SAUCE';
       } catch {}
-      try { const m=await getMarketState(); const vol=volBps(m.mid); quote=makeQuote(m.mid,vol,m.hbar,m.sauce); inventory={hbar:+m.hbar.toFixed(2),sauce:+m.sauce.toFixed(2),lp:+m.lp.toFixed(0),skew:m.inv.skew,totalHbar:+m.inv.totalHbar.toFixed(2)}; if(state.startHbar) pnlHbar=+(m.inv.totalHbar-state.startHbar).toFixed(2); } catch {}
+      try { const m=await getMarketState(); const budget=Number(process.env.DESK_BUDGET_HBAR||20); const exposure=m.inv.sauceValueHbar+m.inv.lpValueHbar/2; m.inv.skew=(exposure-budget/2)/budget; const vol=volBps(m.mid); quote=makeQuote(m.mid,vol,m.hbar,m.sauce); inventory={hbar:+m.hbar.toFixed(2),sauce:+m.sauce.toFixed(2),lp:+m.lp.toFixed(0),skew:m.inv.skew,totalHbar:+m.inv.totalHbar.toFixed(2),budgetHbar:budget,sauceExposureHbar:+exposure.toFixed(2)}; if(state.startHbar) pnlHbar=+(m.inv.totalHbar-state.startHbar).toFixed(2); } catch {}
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({...state,balance,sauce,quote,inventory,pnlHbar,topic:process.env.HCS_TOPIC_ID||null,account:process.env.HEDERA_AGENT_ACCOUNT_ID||null})); return;
     }
     if (url.pathname === '/api/kill' && req.method==='POST') { state.killed=true; writeState(state); await logDecision({at:new Date().toISOString(),kind:'kill',posture:'paused',note:'Operator kill switch engaged. New actions halted.'}).catch(()=>{}); res.writeHead(200,{'content-type':'application/json'}); res.end(JSON.stringify({ok:true})); return; }
