@@ -85,7 +85,9 @@ async function runTick() {
     const safeOut = JSON.parse(JSON.stringify(out, (_k,v)=>typeof v === 'bigint' ? v.toString() : v));
     const tx = safeOut?.lpTx || safeOut?.swapTx;
     const msg = { at:new Date().toISOString(), kind:d.action, posture:d.posture, note:d.reason, tx };
-    await logDecision(msg).catch(()=>{});
+    const lastAt = state.lastDecision?.at ? new Date(state.lastDecision.at).getTime() : 0;
+    const shouldLog = d.action !== 'hold' || !state.lastDecision || Date.now() - lastAt > 30 * 60 * 1000;
+    if (shouldLog) await logDecision(msg).catch(()=>{});
     state.lastDecision = msg;
     if (d.action === 'add-liquidity') state.lastLp = safeOut;
     if (d.action === 'buy-sauce' || d.action === 'sell-sauce') state.lastTrade = safeOut;
