@@ -8,12 +8,19 @@
     "account": "0x4c87651D903B418D38e1Ec0c6B5f7f7369ABBd8E"
   },
   "lastDecision": {
-    "at": "2026-12-05T10:35:44.535Z",
-    "kind": "trade",
+    "at": "2026-12-05T10:37:53.386Z",
+    "kind": "liquidity",
     "posture": "normal",
-    "note": "Real SaucerSwap V1 swap on Hedera testnet: 0.1 WHBAR -> SAUCE.",
-    "tx": "0x3a68e81847043add3de7f978c310aa537916c2d7b3c8101ec03c7bc1571ebae6"
+    "note": "Real SaucerSwap V1 liquidity add on Hedera testnet: WHBAR/SAUCE.",
+    "tx": "0x5817dbf96051c05a09e6729dab5bc6d6a3225e35fbad92c7fd372928f85bf765"
   },
   "sauce": "16.6602 SAUCE",
-  "lastTradeAt": "2026-12-05T10:35:45.210Z"
+  "lastTradeAt": "2026-12-05T10:35:45.210Z",
+  "lastLp": {
+    "wrapTx": "0x57fe5b3c203acbed4b1917f06903c5aad6b322ac5781aa4a01fa8a678ac7f535",
+    "approveWhbarTx": "0x27dc731fcb552139d503cd37a527c4177a46815ce279e491180ea0039d15acf8",
+    "approveSauceTx": "0x58d4621c96877a5d77ebd92aa1cd3a8b98b6007ca2ae5492160e8184a0822c1a",
+    "lpTx": "0x5817dbf96051c05a09e6729dab5bc6d6a3225e35fbad92c7fd372928f85bf765",
+    "account": "0x4c87651D903B418D38e1Ec0c6B5f7f7369ABBd8E"
+  }
 }

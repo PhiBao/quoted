@@ -25,6 +25,7 @@ const whbarAbi = parseAbi([
 ]);
 const routerAbi = parseAbi([
   'function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline) returns (uint256[] amounts)',
+  'function addLiquidity(address tokenA, address tokenB, uint256 amountADesired, uint256 amountBDesired, uint256 amountAMin, uint256 amountBMin, address to, uint256 deadline) returns (uint256,uint256,uint256)',
 ]);
 
 export function hederaClient() {
@@ -43,6 +44,20 @@ export async function logDecision(d: Decision) {
     .setMaxTransactionFee(new Hbar(1))
     .execute(client);
   return { tx: tx.transactionId?.toString(), status: 'SUBMITTED' };
+}
+
+export async function realAddLiquidity() {
+  const key = process.env.HEDERA_AGENT_PRIVATE_KEY;
+  if (!key) throw new Error('missing HEDERA_AGENT_PRIVATE_KEY');
+  const account = privateKeyToAccount((key.startsWith('0x') ? key : '0x' + key) as `0x${string}`);
+  const client = createWalletClient({ account, chain, transport: http(RPC) });
+  const gasPrice = 2_000_000_000_000n;
+  const wrapTx = await client.writeContract({ account, address: WHBAR_CONTRACT, abi: whbarAbi, functionName: 'deposit', value: 50000000000000000n, gasPrice, chain });
+  const a1 = await client.writeContract({ account, address: WHBAR_TOKEN, abi: whbarAbi, functionName: 'approve', args: [V1_ROUTER, 5000000n], gasPrice, chain });
+  const a2 = await client.writeContract({ account, address: SAUCE, abi: whbarAbi, functionName: 'approve', args: [V1_ROUTER, 2500000n], gasPrice, chain });
+  const deadline = BigInt(Math.floor(Date.now()/1000) + 3600);
+  const lpTx = await client.writeContract({ account, address: V1_ROUTER, abi: routerAbi, functionName: 'addLiquidity', args: [WHBAR_TOKEN, SAUCE, 5000000n, 2500000n, 0n, 0n, account.address, deadline], gasPrice, chain });
+  return { wrapTx, approveWhbarTx: a1, approveSauceTx: a2, lpTx, account: account.address };
 }
 
 export async function realSwap(amountTinybar = 10000000n) {
