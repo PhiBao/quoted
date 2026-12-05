@@ -45,7 +45,7 @@ function account() {
   return privateKeyToAccount((key.startsWith('0x') ? key : '0x' + key) as `0x${string}`);
 }
 const publicClient = createPublicClient({ transport: http(RPC) });
-const gasPrice = 2_000_000_000_000n;
+const gasPrice = 3_000_000_000_000n;
 async function mined(hash: `0x${string}`) { await publicClient.waitForTransactionReceipt({ hash }); return hash; }
 
 export function hederaClient() {
