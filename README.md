@@ -22,8 +22,10 @@ A live **Hedera testnet** desk: an agent account, an on-chain decision ledger, a
 - **Real swap tx:** `0xc534d25f67c6f4267f4cdb44b186f61949672001c819ddc9da35fd501bd8f2a6`
 - **Real liquidity tx:** `0xe0276973098e3e5503087acd893eb7480c860fe64b9d7d91b68b4b2ae6bd0a75`
 - **SaucerSwap V1 pair (WHBAR/SAUCE testnet):** `0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3`
+- **ENSv2 name:** `quoted-desk.eth` (Sepolia) — registration tx `0x7aae2ad2cf15325dd14d8c6727f56f913e01610a465ee10471125f913c348458`
+- **ENS owner/resolver:** `0xDbFe…E349` / `0xd25f…D3df`
 
-> **Honest status:** this is a **testnet** build. The agent account, key match, HCS ledger, swap, liquidity add, live pool quote, and kill switch are real. **Not real yet:** issuer funds, revenue, ENS identity, P&L accounting. Those are labeled, not faked.
+> **Honest status:** this is a **testnet** build. The agent account, key match, HCS ledger, swap, liquidity add, live pool quote, and kill switch are real. **Not real yet:** issuer funds, revenue, ENS text records, P&L accounting. Those are labeled, not faked.
 
 ## What it does today
 
@@ -63,13 +65,14 @@ Required env names (values never committed): `HEDERA_AGENT_ACCOUNT_ID`, `HEDERA_
 | Live pool quote/reserves | Real read | `/api/quote` |
 | Kill switch | Real (testnet) | `/api/kill`, HCS log |
 | Issuer funds / revenue | **Not built** | labeled |
-| ENS identity | **Not built** | labeled |
+| ENSv2 name | Real (Sepolia) | `quoted-desk.eth`, owner/resolver on-chain |
+| ENS text records | **Blocked by ENSv2 resolver permissions** | labeled |
 | P&L accounting | **Not built** | labeled |
 
 ## Hackathon relevance (honest)
 
 - **Hedera:** uses a separate agent account, HCS, HTS tokens, a real SaucerSwap trade, and a real liquidity position — a real DeFi action on testnet. It does **not** yet prove "Most Profitable Agent" because there is no external revenue.
-- **ENS:** not implemented. No claim.
+- **ENS:** ENSv2 name `quoted-desk.eth` registered on Sepolia; owner/resolver verified; app reads it. Text records not yet writable (ENSv2 permission model). Partial, disclosed.
 - **Uniswap / Tachi:** not used. No claim.
 
 ## Security / limitations
