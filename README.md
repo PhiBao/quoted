@@ -22,7 +22,7 @@ A live **Hedera testnet** desk: an agent account, an on-chain decision ledger, a
 - **Real swap tx:** `0xc534d25f67c6f4267f4cdb44b186f61949672001c819ddc9da35fd501bd8f2a6`
 - **Real liquidity tx:** `0xe0276973098e3e5503087acd893eb7480c860fe64b9d7d91b68b4b2ae6bd0a75`
 - **SaucerSwap V1 pair (WHBAR/SAUCE testnet):** `0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3`
-- **ENSv2 name:** `quoted-desk.eth` (Sepolia) — registration tx `0x7aae2ad2cf15325dd14d8c6727f56f913e01610a465ee10471125f913c348458`
+- **ENSv2 name:** `quoted-desk.eth` (Sepolia) — registration tx `0xdae5892fb4d700c998c720514eae4f864777f053ac57f4483ef97ed898aeac57` (ENS App deployment, Sepolia)
 - **ENSv2 records:** resolver `0xF213D4f5811493576D759E2409FEbF4eF6F7d046`; `agent-context`, `agent-endpoint[https]`, `url`, `description` set on-chain
 - **ENS owner/resolver:** `0xDbFe…E349` / `0xF213…d046`
 
@@ -73,7 +73,7 @@ Required env names (values never committed): `HEDERA_AGENT_ACCOUNT_ID`, `HEDERA_
 ## Hackathon relevance (honest)
 
 - **Hedera:** uses a separate agent account, HCS, HTS tokens, a real SaucerSwap trade, and a real liquidity position — a real DeFi action on testnet. It does **not** yet prove "Most Profitable Agent" because there is no external revenue.
-- **ENS:** ENSv2 name `quoted-desk.eth` registered on Sepolia; owner, resolver, and ENSIP-26 text records are on-chain and read live by `/api/ens`. The records use a minimal custom resolver (not the standard ENSv2 PermissionedResolver) because the registry-assigned PublicResolverV2 cannot modify ENSv2 names. Honest partial; the name + records work, the resolver is custom.
+- **ENS:** ENSv2 name `quoted-desk.eth` registered on Sepolia; owner, resolver, and ENSIP-26 text records are on-chain and read live by `/api/ens`. The records use a minimal custom resolver (not the standard ENSv2 PermissionedResolver). The name resolves through the ENSv2 Universal Resolver and the official ENS App; records resolve with viem. Honest note: resolver is custom.
 - **Uniswap / Tachi:** not used. No claim.
 
 ## Security / limitations
