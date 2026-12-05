@@ -19,8 +19,8 @@ A live **Hedera testnet** desk: an agent account, an on-chain decision ledger, a
 
 - **Agent account:** https://hashscan.io/testnet/account/0.0.11729038
 - **Decision ledger (HCS):** https://hashscan.io/testnet/topic/0.0.11743756
-- **Real swap tx:** `0x72bc17a2ba783c9cb1897e59e2bb78e7962b2b58b02cb6b55b3abc986c1efc0b`
-- **Real liquidity tx:** `0x5817dbf96051c05a09e6729dab5bc6d6a3225e35fbad92c7fd372928f85bf765`
+- **Real swap tx:** `0xc534d25f67c6f4267f4cdb44b186f61949672001c819ddc9da35fd501bd8f2a6`
+- **Real liquidity tx:** `0xe0276973098e3e5503087acd893eb7480c860fe64b9d7d91b68b4b2ae6bd0a75`
 - **SaucerSwap V1 pair (WHBAR/SAUCE testnet):** `0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3`
 
 > **Honest status:** this is a **testnet** build. The agent account, key match, HCS ledger, swap, liquidity add, live pool quote, and kill switch are real. **Not real yet:** issuer funds, revenue, ENS identity, P&L accounting. Those are labeled, not faked.
