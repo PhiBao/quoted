@@ -46,6 +46,7 @@ function account() {
 }
 const publicClient = createPublicClient({ transport: http(RPC) });
 const gasPrice = 2_000_000_000_000n;
+async function mined(hash: `0x${string}`) { await publicClient.waitForTransactionReceipt({ hash }); return hash; }
 
 export function hederaClient() {
   const client = Client.forTestnet();
@@ -107,14 +108,14 @@ export async function addLiquidityHbar(hbarTinybar: bigint, mid: number) {
   const sauceUnits = BigInt(Math.min(desiredSauce, Math.floor(state.sauce * 1e6 * 0.9)));
   const hbarUsed = BigInt(Math.min(Number(hbarTinybar), Math.floor((Number(sauceUnits) / 1e6 / mid) * 1e8)));
   if (hbarUsed < 1_000_000n || sauceUnits < 1_000n) throw new Error('liquidity too small');
-  const wrapTx = await client.writeContract({ account: acct, address: WHBAR_CONTRACT, abi: tokenAbi, functionName: 'deposit', value: hbarUsed * 10_000_000_000n, gasPrice, chain });
-  const approveWhbarTx = await client.writeContract({ account: acct, address: WHBAR_TOKEN, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, hbarUsed], gasPrice, chain });
-  const approveSauceTx = await client.writeContract({ account: acct, address: SAUCE, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, sauceUnits], gasPrice, chain });
+  const wrapTx = await mined(await client.writeContract({ account: acct, address: WHBAR_CONTRACT, abi: tokenAbi, functionName: 'deposit', value: hbarUsed * 10_000_000_000n, gasPrice, chain }));
+  const approveWhbarTx = await mined(await client.writeContract({ account: acct, address: WHBAR_TOKEN, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, hbarUsed], gasPrice, chain }));
+  const approveSauceTx = await mined(await client.writeContract({ account: acct, address: SAUCE, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, sauceUnits], gasPrice, chain }));
   const deadline = BigInt(Math.floor(Date.now()/1000) + 3600);
-  const lpTx = await client.writeContract({
+  const lpTx = await mined(await client.writeContract({
     account: acct, address: V1_ROUTER, abi: routerAbi, functionName: 'addLiquidity',
     args: [WHBAR_TOKEN, SAUCE, hbarUsed, sauceUnits, 0n, 0n, acct.address, deadline], gasPrice, chain,
-  });
+  }));
   return { wrapTx, approveWhbarTx, approveSauceTx, lpTx, account: acct.address, hbarTinybar: hbarUsed, sauceUnits };
 }
 
@@ -122,13 +123,13 @@ export async function swapHbarToSauce(amountTinybar: bigint) {
   const client = wallet();
   const acct = account();
   if (amountTinybar < 1_000_000n) throw new Error('swap too small');
-  const wrapTx = await client.writeContract({ account: acct, address: WHBAR_CONTRACT, abi: tokenAbi, functionName: 'deposit', value: amountTinybar * 10_000_000_000n, gasPrice, chain });
-  const approveTx = await client.writeContract({ account: acct, address: WHBAR_TOKEN, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, amountTinybar], gasPrice, chain });
+  const wrapTx = await mined(await client.writeContract({ account: acct, address: WHBAR_CONTRACT, abi: tokenAbi, functionName: 'deposit', value: amountTinybar * 10_000_000_000n, gasPrice, chain }));
+  const approveTx = await mined(await client.writeContract({ account: acct, address: WHBAR_TOKEN, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, amountTinybar], gasPrice, chain }));
   const deadline = BigInt(Math.floor(Date.now()/1000) + 3600);
-  const swapTx = await client.writeContract({
+  const swapTx = await mined(await client.writeContract({
     account: acct, address: V1_ROUTER, abi: routerAbi, functionName: 'swapExactTokensForTokens',
     args: [amountTinybar, 0n, [WHBAR_TOKEN, SAUCE], acct.address, deadline], gasPrice, chain,
-  });
+  }));
   return { wrapTx, approveTx, swapTx, account: acct.address };
 }
 
@@ -136,12 +137,12 @@ export async function swapSauceToHbar(amountUnits: bigint) {
   const client = wallet();
   const acct = account();
   if (amountUnits < 1_000n) throw new Error('swap too small');
-  const approveTx = await client.writeContract({ account: acct, address: SAUCE, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, amountUnits], gasPrice, chain });
+  const approveTx = await mined(await client.writeContract({ account: acct, address: SAUCE, abi: tokenAbi, functionName: 'approve', args: [V1_ROUTER, amountUnits], gasPrice, chain }));
   const deadline = BigInt(Math.floor(Date.now()/1000) + 3600);
-  const swapTx = await client.writeContract({
+  const swapTx = await mined(await client.writeContract({
     account: acct, address: V1_ROUTER, abi: routerAbi, functionName: 'swapExactTokensForTokens',
     args: [amountUnits, 0n, [SAUCE, WHBAR_TOKEN], acct.address, deadline], gasPrice, chain,
-  });
+  }));
   return { approveTx, swapTx, account: acct.address };
 }
 
