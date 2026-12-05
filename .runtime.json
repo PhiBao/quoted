@@ -1,0 +1,17 @@
+{
+  "killed": false,
+  "startedAt": "2026-12-05T10:31:03.920Z",
+  "lastTrade": {
+    "wrapTx": "0xb85d7a881b359be502560cc8e442ef6f2115d737cf0b7f18f3e547cdf75ce20e",
+    "approveTx": "0xc2e5f992cb9dac6cc01b243b4ea90f0d1f1ad93b5411842d7d84850973c5e30b",
+    "swapTx": "0x49fddb9c574addf1d5cc96144790fc1b813182dc43740d4b8ab30d89e49bec71",
+    "account": "0x4c87651D903B418D38e1Ec0c6B5f7f7369ABBd8E"
+  },
+  "lastDecision": {
+    "at": "2026-12-05T10:31:12.828Z",
+    "kind": "trade",
+    "posture": "normal",
+    "note": "Real SaucerSwap V1 swap on Hedera testnet: 0.1 WHBAR -> SAUCE.",
+    "tx": "0x49fddb9c574addf1d5cc96144790fc1b813182dc43740d4b8ab30d89e49bec71"
+  }
+}
