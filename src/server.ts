@@ -111,7 +111,7 @@ async function api(p,o){const r=await fetch(p,o);return r.json()}
 function esc(s){return String(s||'').replace(/</g,'&lt;')}
 async function refresh(){try{
   const s=await api('/api/status');
-  const st=document.getElementById('status'); if(st){st.textContent=s.killed?'PAUSED':(s.auto?'AUTO':'MANUAL');st.className='dot '+(s.killed?'bad':'')}
+  const st=document.getElementById('status'); if(st){st.textContent=s.killed?'PAUSED':(s.auto?'AUTO':'MANUAL');st.className='big'}
   const b=document.getElementById('balance'); if(b)b.textContent=s.balance??'—';
   const sc=document.getElementById('sauce'); if(sc)sc.textContent=s.sauce??'—';
   const mid=document.getElementById('mid'); if(mid&&s.quote)mid.textContent=s.quote.mid.toFixed(2)+' SAUCE/HBAR';
