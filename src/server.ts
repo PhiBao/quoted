@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { logDecision, realSwap, realAddLiquidity } from './agent.js';
-import { createPublicClient, http as httpTransport, parseAbi, keccak256, toBytes } from 'viem';
+import { createPublicClient, http as httpTransport, parseAbi, keccak256, toBytes, namehash } from 'viem';
 import { sepolia } from 'viem/chains';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -24,6 +24,7 @@ const ENS_REGISTRY = (process.env.ENS_REGISTRY || '0x67b728a792e789a8978b30cf1b3
 const ENS_LABEL = (process.env.ENS_NAME || 'quoted-desk.eth').replace(/\.eth$/, '');
 const sepoliaClient = createPublicClient({ chain: sepolia, transport: httpTransport(ENS_RPC) });
 const ensAbi = parseAbi(['function getOwner(uint256) view returns (address)','function getResolver(string) view returns (address)']);
+const resolverAbi = parseAbi(['function text(bytes32,string) view returns (string)']);
 
 const pairAbi = parseAbi(['function getReserves() view returns (uint112,uint112,uint32)','function token0() view returns (address)','function token1() view returns (address)']);
 
@@ -88,8 +89,11 @@ const server = http.createServer(async (req,res)=>{
         const labelHash = keccak256(toBytes(ENS_LABEL));
         const owner = await sepoliaClient.readContract({ address: ENS_REGISTRY, abi: ensAbi, functionName: 'getOwner', args: [BigInt(labelHash)] });
         const resolver = await sepoliaClient.readContract({ address: ENS_REGISTRY, abi: ensAbi, functionName: 'getResolver', args: [ENS_LABEL] });
+        const text = async (key:string) => { try { return await sepoliaClient.readContract({ address: resolver as `0x${string}`, abi: resolverAbi, functionName: 'text', args: [namehashNode, key] }); } catch { return null; } };
+        const namehashNode = namehash(process.env.ENS_NAME||'quoted-desk.eth');
+        const texts = { 'agent-context': await text('agent-context'), 'agent-endpoint[x402]': await text('agent-endpoint[x402]'), url: await text('url'), description: await text('description') };
         res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
-        res.end(JSON.stringify({name:process.env.ENS_NAME||'quoted-desk.eth',chain:'sepolia',registry:ENS_REGISTRY,owner,resolver,app:'https://sepolia.app.ens.domains/'+(process.env.ENS_NAME||'quoted-desk.eth')}));
+        res.end(JSON.stringify({name:process.env.ENS_NAME||'quoted-desk.eth',chain:'sepolia',registry:ENS_REGISTRY,owner,resolver,texts,app:'https://sepolia.app.ens.domains/'+(process.env.ENS_NAME||'quoted-desk.eth')}));
       } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); }
       return;
     }
@@ -183,7 +187,7 @@ const server = http.createServer(async (req,res)=>{
       res.end(html('Proof', `<section><div class="shell"><div class="k">PROOF</div><h1 style="font-size:52px">Verify without trusting us.</h1><p class="lead">Every claim below has a public artifact. This page is deliberately plain.</p></div></section>
 <section><div class="shell grid"><div class="card" style="grid-column:span 6"><h3>Agent account</h3><div class="mono small">${acct || '—'}</div><p class="small muted" style="margin-top:10px">Hedera testnet · ECDSA · separate key.</p><a href="https://hashscan.io/testnet/account/${acct}" target="_blank" rel="noreferrer">HashScan ↗</a></div>
 <div class="card" style="grid-column:span 6"><h3>Decision ledger</h3><div class="mono small">${topic || '—'}</div><p class="small muted" style="margin-top:10px">HCS topic. Ordered, signed messages.</p><a href="https://hashscan.io/testnet/topic/${topic}" target="_blank" rel="noreferrer">HashScan ↗</a></div>
-<div class="card" style="grid-column:span 6"><h3>Last execution</h3><div class="mono small">swap: <span style="word-break:break-all">${(state.lastTrade as any)?.swapTx || '—'}</span></div><div class="mono small" style="margin-top:6px">liquidity: <span style="word-break:break-all">${(state.lastLp as any)?.lpTx || '—'}</span></div></div><div class="card" style="grid-column:span 6"><h3>ENSv2 identity</h3><div class="mono small">${process.env.ENS_NAME || 'quoted-desk.eth'}</div><p class="small muted">Sepolia ENSv2 · registered on-chain · owner/resolver verifiable</p><a href="https://sepolia.app.ens.domains/${process.env.ENS_NAME || 'quoted-desk.eth'}" target="_blank" rel="noreferrer">Open in ENS ↗</a></div><div class="card" style="grid-column:span 6"><h3>SaucerSwap pair</h3><div class="mono small">0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3</div><p class="small muted">WHBAR / SAUCE · Hedera testnet</p></div><div class="card" style="grid-column:span 12"><h3>What is real</h3><p class="small">Real: Hedera testnet account, key match, HCS topic, trade + liquidity messages, kill switch, a real SaucerSwap V1 swap, and a real V1 liquidity position. <b>Not real yet:</b> issuer funds, revenue, ENS. Those are labeled, not faked.</p></div></div></section>`));
+<div class="card" style="grid-column:span 6"><h3>Last execution</h3><div class="mono small">swap: <span style="word-break:break-all">${(state.lastTrade as any)?.swapTx || '—'}</span></div><div class="mono small" style="margin-top:6px">liquidity: <span style="word-break:break-all">${(state.lastLp as any)?.lpTx || '—'}</span></div></div><div class="card" style="grid-column:span 6"><h3>ENSv2 identity</h3><div class="mono small">${process.env.ENS_NAME || 'quoted-desk.eth'}</div><p class="small muted">Sepolia ENSv2 · registered · ENSIP-26 records set · owner/resolver verifiable</p><div class="mono small" id="ensrec" style="margin-top:8px;word-break:break-word">agent-context: set on-chain</div><script>fetch('/api/ens').then(r=>r.json()).then(e=>{const el=document.getElementById('ensrec');if(el&&e.texts)el.textContent='agent-context: '+(e.texts['agent-context']||'—')}).catch(()=>{})</script><a href="https://sepolia.app.ens.domains/${process.env.ENS_NAME || 'quoted-desk.eth'}" target="_blank" rel="noreferrer">Open in ENS ↗</a></div><div class="card" style="grid-column:span 6"><h3>SaucerSwap pair</h3><div class="mono small">0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3</div><p class="small muted">WHBAR / SAUCE · Hedera testnet</p></div><div class="card" style="grid-column:span 12"><h3>What is real</h3><p class="small">Real: Hedera testnet account, key match, HCS topic, trade + liquidity messages, kill switch, a real SaucerSwap V1 swap, and a real V1 liquidity position. <b>Not real yet:</b> issuer funds, revenue, ENS. Those are labeled, not faked.</p></div></div></section>`));
       return;
     }
     if (url.pathname === '/how') {

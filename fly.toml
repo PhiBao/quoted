@@ -7,7 +7,7 @@ primary_region = "sin"
   ENS_NAME = "quoted-desk.eth"
   ENS_CHAIN = "sepolia"
   ENS_REGISTRY = "0x67b728a792e789a8978b30cf1b3b641f19354b43"
-  ENS_RESOLVER = "0xd25f66dd4ff61486c2c5c1e6201a23576698d3df"
+  ENS_RESOLVER = "0xF213D4f5811493576D759E2409FEbF4eF6F7d046"
   ENS_RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com"
 [http_service]
   internal_port = 3000
