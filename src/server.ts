@@ -91,7 +91,7 @@ const server = http.createServer(async (req,res)=>{
         const resolver = await sepoliaClient.readContract({ address: ENS_REGISTRY, abi: ensAbi, functionName: 'getResolver', args: [ENS_LABEL] });
         const text = async (key:string) => { try { return await sepoliaClient.readContract({ address: resolver as `0x${string}`, abi: resolverAbi, functionName: 'text', args: [namehashNode, key] }); } catch { return null; } };
         const namehashNode = namehash(process.env.ENS_NAME||'quoted-desk.eth');
-        const texts = { 'agent-context': await text('agent-context'), 'agent-endpoint[x402]': await text('agent-endpoint[x402]'), url: await text('url'), description: await text('description') };
+        const texts = { 'agent-context': await text('agent-context'), 'agent-endpoint[https]': await text('agent-endpoint[https]'), url: await text('url'), description: await text('description') };
         res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
         res.end(JSON.stringify({name:process.env.ENS_NAME||'quoted-desk.eth',chain:'sepolia',registry:ENS_REGISTRY,owner,resolver,texts,app:'https://sepolia.app.ens.domains/'+(process.env.ENS_NAME||'quoted-desk.eth')}));
       } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); }

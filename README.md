@@ -23,7 +23,7 @@ A live **Hedera testnet** desk: an agent account, an on-chain decision ledger, a
 - **Real liquidity tx:** `0xe0276973098e3e5503087acd893eb7480c860fe64b9d7d91b68b4b2ae6bd0a75`
 - **SaucerSwap V1 pair (WHBAR/SAUCE testnet):** `0xfe7cc3ceb7b1128bfc3889184e2d5561bf74bfb3`
 - **ENSv2 name:** `quoted-desk.eth` (Sepolia) — registration tx `0x7aae2ad2cf15325dd14d8c6727f56f913e01610a465ee10471125f913c348458`
-- **ENSv2 records:** resolver `0xF213D4f5811493576D759E2409FEbF4eF6F7d046`; `agent-context`, `agent-endpoint[x402]`, `url`, `description` set on-chain
+- **ENSv2 records:** resolver `0xF213D4f5811493576D759E2409FEbF4eF6F7d046`; `agent-context`, `agent-endpoint[https]`, `url`, `description` set on-chain
 - **ENS owner/resolver:** `0xDbFe…E349` / `0xF213…d046`
 
 > **Honest status:** this is a **testnet** build. The agent account, key match, HCS ledger, swap, liquidity add, live pool quote, and kill switch are real. **Not real yet:** issuer funds, revenue, P&L accounting. Those are labeled, not faked.
@@ -67,7 +67,7 @@ Required env names (values never committed): `HEDERA_AGENT_ACCOUNT_ID`, `HEDERA_
 | Kill switch | Real (testnet) | `/api/kill`, HCS log |
 | Issuer funds / revenue | **Not built** | labeled |
 | ENSv2 name | Real (Sepolia) | `quoted-desk.eth`, owner/resolver on-chain |
-| ENSv2 text records | Real (Sepolia) | `agent-context`, `agent-endpoint[x402]`, `url`, `description` |
+| ENSv2 text records | Real (Sepolia) | `agent-context`, `agent-endpoint[https]`, `url`, `description` |
 | P&L accounting | **Not built** | labeled |
 
 ## Hackathon relevance (honest)
