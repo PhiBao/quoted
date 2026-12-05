@@ -74,6 +74,8 @@ Required env names (values never committed): `HEDERA_AGENT_ACCOUNT_ID`, `HEDERA_
 
 ## Security / limitations
 
+See `docs/SECURITY.md`. Run `pnpm smoke` against the live app.
+
 - Testnet only. The agent key is a hot key with a small test balance; **never reuse it**.
 - The agent endpoints (`/api/trade`, `/api/lp`) are rate-limited but public on this testnet demo. Do not use with real funds.
 - No custom contract; no issuer custody; no revenue; no P&L.

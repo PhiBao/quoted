@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "smoke": "bash scripts/smoke.sh"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "^2.91.0",
