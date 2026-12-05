@@ -82,14 +82,15 @@ async function runTick() {
       out = await executeDecision(d, m);
       state.lastActionAt = new Date().toISOString();
     }
-    const tx = out?.lpTx || out?.swapTx;
+    const safeOut = JSON.parse(JSON.stringify(out, (_k,v)=>typeof v === 'bigint' ? v.toString() : v));
+    const tx = safeOut?.lpTx || safeOut?.swapTx;
     const msg = { at:new Date().toISOString(), kind:d.action, posture:d.posture, note:d.reason, tx };
     await logDecision(msg).catch(()=>{});
     state.lastDecision = msg;
-    if (d.action === 'add-liquidity') state.lastLp = out;
-    if (d.action === 'buy-sauce' || d.action === 'sell-sauce') state.lastTrade = out;
-    writeState(state);
-    return { ok:true, decision:d, tx, market:{ hbar:m.hbar, sauce:m.sauce, lp:m.lp, mid:m.mid, spreadBps:q.spreadBps, skew:m.inv.skew, totalHbar:m.inv.totalHbar } };
+    if (d.action === 'add-liquidity') state.lastLp = safeOut;
+    if (d.action === 'buy-sauce' || d.action === 'sell-sauce') state.lastTrade = safeOut;
+    try { writeState(state); } catch {}
+    return { ok:true, decision:d, tx, out:safeOut, market:{ hbar:m.hbar, sauce:m.sauce, lp:m.lp, mid:m.mid, spreadBps:q.spreadBps, skew:m.inv.skew, totalHbar:m.inv.totalHbar } };
   } catch (e) {
     return { ok:false, error:String(e) };
   } finally { busy = false; }
