@@ -23,11 +23,11 @@ const ENS_RPC = process.env.ENS_RPC_URL || 'https://ethereum-sepolia-rpc.publicn
 const ENS_REGISTRY = (process.env.ENS_REGISTRY || '0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4') as `0x${string}`;
 const ENS_LABEL = (process.env.ENS_NAME || 'quoted-desk.eth').replace(/\.eth$/, '');
 const ENS_RESOLVER = (process.env.ENS_RESOLVER || '0xF213D4f5811493576D759E2409FEbF4eF6F7d046') as `0x${string}`;
-const sepoliaClient = createPublicClient({ chain: sepolia, transport: httpTransport(ENS_RPC) });
+const sepoliaClient = createPublicClient({ chain: sepolia, transport: httpTransport(ENS_RPC, { timeout: 15000, retryCount: 1 }) });
 const ensAbi = parseAbi(['function getOwner(uint256) view returns (address)','function getResolver(string) view returns (address)']);
 const resolverAbi = parseAbi(['function text(bytes32,string) view returns (string)']);
 const pairAbi = parseAbi(['function getReserves() view returns (uint112,uint112,uint32)','function token0() view returns (address)']);
-const publicClient = createPublicClient({ transport: httpTransport(RPC) });
+const publicClient = createPublicClient({ transport: httpTransport(RPC, { timeout: 20000, retryCount: 1 }) });
 
 async function readPolicy() {
   try {
@@ -39,6 +39,14 @@ async function readPolicy() {
 
 let priceHistory: number[] = [];
 let busy = false;
+let busySince = 0;
+let lastTickError: string | null = null;
+function clearStaleBusy() {
+  if (busy && busySince && Date.now() - busySince > 180000) {
+    busy = false; busySince = 0;
+    lastTickError = 'Previous tick timed out after 3 minutes and was cleared.';
+  }
+}
 
 function volBps(mid: number) {
   if (mid > 0) priceHistory.push(mid);
@@ -59,15 +67,16 @@ async function marketSnapshot() {
 
 async function mirror(pathname: string) {
   const base = process.env.HEDERA_MIRROR_NODE_URL || 'https://testnet.mirrornode.hedera.com';
-  const r = await fetch(base + pathname);
+  const r = await fetch(base + pathname, { signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error('mirror ' + r.status);
   return r.json();
 }
 
 async function runTick() {
-  if (busy) return { ok:false, skipped:'busy' };
-  if (state.killed) return { ok:false, skipped:'killed' };
-  busy = true;
+  clearStaleBusy();
+  if (busy) return { ok:false, reason:'busy', message:'Agent is already running a tick. Please wait for it to finish.' };
+  if (state.killed) return { ok:false, reason:'killed', message:'Desk is paused (kill switch on). Resume the desk to run a tick.' };
+  busy = true; busySince = Date.now(); lastTickError = null;
   try {
     const m = await getMarketState();
     const policy = await readPolicy();
@@ -92,10 +101,11 @@ async function runTick() {
     if (d.action === 'add-liquidity') state.lastLp = safeOut;
     if (d.action === 'buy-sauce' || d.action === 'sell-sauce') state.lastTrade = safeOut;
     try { writeState(state); } catch {}
-    return { ok:true, decision:d, tx, out:safeOut, market:{ hbar:m.hbar, sauce:m.sauce, lp:m.lp, mid:m.mid, spreadBps:q.spreadBps, skew:m.inv.skew, totalHbar:m.inv.totalHbar } };
+    return { ok:true, reason:'done', decision:d, tx, out:safeOut, market:{ hbar:m.hbar, sauce:m.sauce, lp:m.lp, mid:m.mid, spreadBps:q.spreadBps, skew:m.inv.skew, totalHbar:m.inv.totalHbar } };
   } catch (e) {
-    return { ok:false, error:String(e) };
-  } finally { busy = false; }
+    lastTickError = String(e);
+    return { ok:false, reason:'error', message:'Tick failed. See the message below and try again.', error:String(e) };
+  } finally { busy = false; busySince = 0; }
 }
 
 function html(title: string, body: string) {
@@ -109,9 +119,44 @@ ${body}
 <script>
 async function api(p,o){const r=await fetch(p,o);return r.json()}
 function esc(s){return String(s||'').replace(/</g,'&lt;')}
+let ticking=false; let tickTimer=null;
+function setMsg(m){const el=document.getElementById('actionMsg'); if(el) el.textContent=m||'';}
+function setTickUI(running,msg){
+  ticking=running;
+  const b=document.getElementById('btnTick'); const a=document.getElementById('btnAuto');
+  if(b){b.disabled=running; b.innerHTML=running?'<span class="spinner" aria-hidden="true"></span> Running tick…':'Run agent tick';}
+  if(a) a.disabled=running;
+  if(msg!=null) setMsg(msg);
+}
+async function runTickUI(){
+  if(ticking) return;
+  const started=Date.now();
+  setTickUI(true,'Agent is working — reading ENS, the pool, and balances…');
+  tickTimer=setInterval(()=>{const s=Math.round((Date.now()-started)/1000); setMsg('Agent is working… '+s+'s. A real trade can take 20–40 seconds. Please wait.');},1000);
+  let msg='';
+  try{
+    const r=await fetch('/api/tick',{method:'POST'});
+    const j=await r.json().catch(()=>({}));
+    if(j.ok){ msg = j.decision?.action==='hold' ? 'Done. The agent chose to hold — inside its limits. Nothing to trade right now.' : ('Done. Agent action: '+(j.decision?.action||'complete')+'. See the log below.'); }
+    else if(r.status===409 && j.reason==='busy'){ msg='Already running. Please wait for the current tick to finish.'; }
+    else if(r.status===409 && j.reason==='killed'){ msg='Desk is paused. Click Resume desk, then run a tick.'; }
+    else { msg='Tick failed: '+String(j.message||j.error||'unknown error').slice(0,180); }
+  }catch(e){ msg='Could not reach the agent. Check your connection and try again.'; }
+  finally{ clearInterval(tickTimer); setTickUI(false,msg); refresh(); }
+}
+async function toggleAutoUI(){ if(ticking) return; setMsg('Updating auto mode…'); try{const j=await api('/api/auto',{method:'POST'}); setMsg(j.auto?'Auto mode on. The agent will tick on its own.':'Auto mode off. Use Run agent tick when you are ready.');}catch(e){setMsg('Could not update auto mode.');} refresh(); }
+async function killToggleUI(){
+  const b=document.getElementById('btnKill'); const paused=b && b.dataset.mode==='resume';
+  setMsg(paused?'Resuming desk…':'Pausing desk…');
+  try{ await api(paused?'/api/resume':'/api/kill',{method:'POST'}); setMsg(paused?'Desk resumed. You can run a tick.':'Desk paused. No new ticks will start.'); }catch(e){ setMsg('Could not update the kill switch.'); }
+  refresh();
+}
 async function refresh(){try{
   const s=await api('/api/status');
-  const st=document.getElementById('status'); if(st){st.textContent=s.killed?'PAUSED':(s.auto?'AUTO':'MANUAL');st.className='big'}
+  const tb=document.getElementById('btnTick'); const kb=document.getElementById('btnKill');
+  if(kb){ if(s.killed){kb.textContent='Resume desk'; kb.dataset.mode='resume';} else {kb.textContent='Kill switch'; kb.dataset.mode='kill';} }
+  if(!ticking && tb){ if(s.killed){tb.disabled=true; setMsg('Desk is paused. Click Resume desk to continue.');} else if(s.busy){tb.disabled=true; setMsg('Agent is running… please wait.');} else {tb.disabled=false;} }
+  const st=document.getElementById('status'); if(st){st.textContent=s.killed?'PAUSED':(s.busy?'RUNNING':(s.auto?'AUTO':'MANUAL'));st.className='big'}
   const b=document.getElementById('balance'); if(b)b.textContent=s.balance??'—';
   const sc=document.getElementById('sauce'); if(sc)sc.textContent=s.sauce??'—';
   const mid=document.getElementById('mid'); if(mid&&s.quote)mid.textContent=s.quote.mid.toFixed(2)+' SAUCE/HBAR';
@@ -136,7 +181,7 @@ const server = http.createServer(async (req,res)=>{
     if (url.pathname === '/api/quote') { try { res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify(await marketSnapshot())); } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); } return; }
     if (url.pathname === '/api/hcs') { try { const topic=process.env.HCS_TOPIC_ID; if(!topic) throw new Error('no topic'); const r=await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?limit=25&order=desc`); const j=await r.json(); res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({topic,messages:(j.messages||[]).map((m:any)=>({seq:m.sequence_number,consensus:m.consensus_timestamp,message:Buffer.from(m.message,'base64').toString()}))})); } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); } return; }
     if (url.pathname === '/api/ens') { try { const labelHash=keccak256(toBytes(ENS_LABEL)); const owner=await sepoliaClient.readContract({address:ENS_REGISTRY,abi:ensAbi,functionName:'getOwner',args:[BigInt(labelHash)]}); const resolver=await sepoliaClient.readContract({address:ENS_REGISTRY,abi:ensAbi,functionName:'getResolver',args:[ENS_LABEL]}); const node=namehash(process.env.ENS_NAME||'quoted-desk.eth'); const text=async(key:string)=>{try{return await sepoliaClient.readContract({address:resolver as `0x${string}`,abi:resolverAbi,functionName:'text',args:[node,key]})}catch{return null}}; const texts={'agent-context':await text('agent-context'),'agent-endpoint[https]':await text('agent-endpoint[https]'),url:await text('url'),description:await text('description'),'desk-policy':await text('desk-policy')}; res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({name:process.env.ENS_NAME||'quoted-desk.eth',chain:'sepolia',registry:ENS_REGISTRY,owner,resolver,texts,app:'https://sepolia.app.ens.domains/'+(process.env.ENS_NAME||'quoted-desk.eth')})); } catch(e) { res.writeHead(502,{'content-type':'application/json'}); res.end(JSON.stringify({error:String(e)})); } return; }
-    if (url.pathname === '/api/status') {
+    if (url.pathname === '/api/status') { clearStaleBusy();
       let balance=null, sauce=null, quote=null, inventory=null, pnlHbar=null, policy=null;
       try {
         const acct=await mirror(`/api/v1/accounts/${process.env.HEDERA_AGENT_ACCOUNT_ID}`); balance=(Number(acct.balance.balance)/1e8).toFixed(2)+' HBAR';
@@ -144,12 +189,12 @@ const server = http.createServer(async (req,res)=>{
       } catch {}
       try { policy=await readPolicy(); const m=await getMarketState(); const budget=policy.budgetHbar; const exposure=m.inv.sauceValueHbar+m.inv.lpValueHbar/2; m.inv.skew=(exposure-budget/2)/budget; const vol=volBps(m.mid); quote=makeQuote(m.mid,vol,m.hbar,m.sauce); inventory={hbar:+m.hbar.toFixed(2),sauce:+m.sauce.toFixed(2),lp:+m.lp.toFixed(0),lpValueHbar:+m.inv.lpValueHbar.toFixed(2),skew:m.inv.skew,totalHbar:+m.inv.totalHbar.toFixed(2),budgetHbar:budget,sauceExposureHbar:+exposure.toFixed(2)}; pnlHbar=+(m.inv.totalHbar-START_HBAR).toFixed(2); } catch {}
       if (!state.lastDecision) { try { const topic=process.env.HCS_TOPIC_ID; const r=await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?limit=1&order=desc`); const j=await r.json(); const raw=j.messages?.[0]; if(raw){state.lastDecision=JSON.parse(Buffer.from(raw.message,'base64').toString());writeState(state);} } catch {} }
-      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({...state,balance,sauce,quote,inventory,pnlHbar,policy,topic:process.env.HCS_TOPIC_ID||null,account:process.env.HEDERA_AGENT_ACCOUNT_ID||null})); return;
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify({...state,busy,busySince:busySince||null,lastTickError,balance,sauce,quote,inventory,pnlHbar,policy,topic:process.env.HCS_TOPIC_ID||null,account:process.env.HEDERA_AGENT_ACCOUNT_ID||null})); return;
     }
     if (url.pathname === '/api/kill' && req.method==='POST') { state.killed=true; writeState(state); await logDecision({at:new Date().toISOString(),kind:'kill',posture:'paused',note:'Operator kill switch engaged. New actions halted.'}).catch(()=>{}); res.writeHead(200,{'content-type':'application/json'}); res.end(JSON.stringify({ok:true})); return; }
     if (url.pathname === '/api/resume' && req.method==='POST') { state.killed=false; writeState(state); res.writeHead(200,{'content-type':'application/json'}); res.end(JSON.stringify({ok:true})); return; }
     if (url.pathname === '/api/auto' && req.method==='POST') { state.auto=!state.auto; writeState(state); res.writeHead(200,{'content-type':'application/json'}); res.end(JSON.stringify({ok:true,auto:state.auto})); return; }
-    if (url.pathname === '/api/tick' && req.method==='POST') { const out=await runTick(); res.writeHead(out.ok?200:409,{'content-type':'application/json'}); res.end(JSON.stringify(out)); return; }
+    if (url.pathname === '/api/tick' && req.method==='POST') { const out:any=await runTick(); const code=out.ok?200:(out.reason==='error'?502:409); res.writeHead(code,{'content-type':'application/json'}); res.end(JSON.stringify(out)); return; }
     if (url.pathname === '/') { res.writeHead(200,{'content-type':'text/html; charset=utf-8'}); res.end(html('Market maker for small tokens', `
 <div class="hero"><div class="shell"><div class="row">
 <div><div class="pill"><span class="dot"></span> Hedera testnet · agent ${state.auto?'auto':'manual'}</div>
@@ -170,7 +215,7 @@ const server = http.createServer(async (req,res)=>{
     if (url.pathname === '/room') { res.writeHead(200,{'content-type':'text/html; charset=utf-8'}); res.end(html('Market room', `
 <section style="padding-top:28px"><div class="shell"><div class="row" style="justify-content:space-between"><div><div class="k">MARKET ROOM</div><h1 style="font-size:44px">Hedera testnet</h1></div><div class="row"><span class="tag">Agent ${process.env.HEDERA_AGENT_ACCOUNT_ID || '—'}</span><span class="tag">HCS ${process.env.HCS_TOPIC_ID || 'not set'}</span></div></div></div></section>
 <section><div class="shell grid">
-<div class="card dark" style="grid-column:span 7"><h3>Desk status</h3><div class="row" style="justify-content:space-between"><div><div class="k" style="color:#b9b3a6">Mode</div><div class="big" id="status">—</div></div><div><div class="k" style="color:#b9b3a6">Balance</div><div class="big" id="balance">—</div></div><div><div class="k" style="color:#b9b3a6">SAUCE</div><div class="big" id="sauce">—</div></div></div><div class="hr" style="background:#3a352c"></div><div class="row" style="justify-content:space-between"><div><div class="k" style="color:#b9b3a6">Inventory skew</div><div class="v" id="skew">—</div></div><div><div class="k" style="color:#b9b3a6">LP value</div><div class="v" id="lpv">—</div></div><div><div class="k" style="color:#b9b3a6">Inventory value</div><div class="v" id="pnl">—</div></div></div><div class="k" style="color:#b9b3a6;margin-top:12px">Last decision</div><div class="mono small" id="last" style="margin-top:6px;color:#e8e2d4">—</div><div class="row" style="margin-top:18px"><button class="btn" onclick="api('/api/tick',{method:'POST'}).then(refresh)">Run agent tick</button><button class="btn" onclick="api('/api/auto',{method:'POST'}).then(refresh)">Toggle auto</button><button class="btn danger" onclick="api('/api/kill',{method:'POST'}).then(refresh)">Kill switch</button></div></div>
+<div class="card dark" style="grid-column:span 7"><h3>Desk status</h3><div class="row" style="justify-content:space-between"><div><div class="k" style="color:#b9b3a6">Mode</div><div class="big" id="status">—</div></div><div><div class="k" style="color:#b9b3a6">Balance</div><div class="big" id="balance">—</div></div><div><div class="k" style="color:#b9b3a6">SAUCE</div><div class="big" id="sauce">—</div></div></div><div class="hr" style="background:#3a352c"></div><div class="row" style="justify-content:space-between"><div><div class="k" style="color:#b9b3a6">Inventory skew</div><div class="v" id="skew">—</div></div><div><div class="k" style="color:#b9b3a6">LP value</div><div class="v" id="lpv">—</div></div><div><div class="k" style="color:#b9b3a6">Inventory value</div><div class="v" id="pnl">—</div></div></div><div class="k" style="color:#b9b3a6;margin-top:12px">Last decision</div><div class="mono small" id="last" style="margin-top:6px;color:#e8e2d4">—</div><div class="row" style="margin-top:18px"><button class="btn" id="btnTick" onclick="runTickUI()">Run agent tick</button><button class="btn" id="btnAuto" onclick="toggleAutoUI()">Toggle auto</button><button class="btn danger" id="btnKill" onclick="killToggleUI()">Kill switch</button></div><div id="actionMsg" class="action-msg" role="status" aria-live="polite"></div></div></div>
 <div class="card" style="grid-column:span 5"><h3>Mandate · quoted-desk.eth</h3><div class="mono small" id="policy">Loading ENS policy…</div><p class="small muted" style="margin-top:10px">The agent reads this policy from its ENSv2 record at runtime. The name resolves through the Universal Resolver.</p><div class="hr"></div><h3>Quote</h3><div class="row" style="justify-content:space-between"><div><div class="k">Bid</div><div class="v" id="bid">—</div><div class="mono small muted" id="bidsz">—</div></div><div><div class="k">Ask</div><div class="v" id="ask">—</div><div class="mono small muted" id="asksz">—</div></div></div><div class="hr"></div><div class="k">Mid</div><div class="mono" id="mid">—</div><div class="k" style="margin-top:12px">Spread</div><div class="mono" id="spread">—</div><p class="small muted" style="margin-top:14px">Indicative quote around SaucerSwap V1 reserves. No hidden fills.</p></div>
 </div></section>
 <section><div class="shell"><h2>Decision log</h2><div class="log" id="log"><div class="item"><div class="t">—</div><div>Loading HCS messages…</div></div></div></div></section>

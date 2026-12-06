@@ -44,9 +44,9 @@ function account() {
   if (!key) throw new Error('missing HEDERA_AGENT_PRIVATE_KEY');
   return privateKeyToAccount((key.startsWith('0x') ? key : '0x' + key) as `0x${string}`);
 }
-const publicClient = createPublicClient({ transport: http(RPC) });
+const publicClient = createPublicClient({ transport: http(RPC, { timeout: 20000, retryCount: 1 }) });
 const gasPrice = 3_000_000_000_000n;
-async function mined(hash: `0x${string}`) { await publicClient.waitForTransactionReceipt({ hash }); return hash; }
+async function mined(hash: `0x${string}`) { await publicClient.waitForTransactionReceipt({ hash, timeout: 60000 }); return hash; }
 
 export function hederaClient() {
   const client = Client.forTestnet();
@@ -96,7 +96,7 @@ export async function getMarketState(): Promise<MarketState> {
 
 function wallet() {
   const acct = account();
-  return createWalletClient({ account: acct, chain, transport: http(RPC) });
+  return createWalletClient({ account: acct, chain, transport: http(RPC, { timeout: 30000, retryCount: 1 }) });
 }
 
 export async function addLiquidityHbar(hbarTinybar: bigint, mid: number) {
